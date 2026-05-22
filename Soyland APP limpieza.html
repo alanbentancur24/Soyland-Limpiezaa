@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOYLAND — Control de Limpieza</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F0EFEA; --surface: #FFFFFF; --surface-2: #F7F6F2;
+    --text: #141413; --text-secondary: #6E6D69; --text-muted: #9A9893;
+    --accent: #1B4D3E; --accent-light: #D4E5DF; --accent-hover: #143D31;
+    --danger: #C85A3A; --danger-light: #F3DDD6; --warning: #B8860B; --warning-light: #F5E8C6;
+    --border: #C8C6C1; --border-light: #E4E3DF;
+    --shadow: 0 2px 0 rgba(20,20,19,0.04), 0 8px 24px rgba(20,20,19,0.06);
+    --shadow-sm: 0 1px 0 rgba(20,20,19,0.06);
+    --radius: 10px; --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Manrope', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    min-height: 100vh;
+    background-image: linear-gradient(rgba(200,198,193,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(200,198,193,0.15) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* LOGIN */
+  .login-overlay {
+    position: fixed; inset: 0; z-index: 300;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .login-box {
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 36px 32px;
+    width: 100%; max-width: 380px;
+    box-shadow: var(--shadow);
+  }
+  .login-box h2 {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.6rem; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--accent); margin-bottom: 4px;
+  }
+  .login-box .subtitle {
+    font-size: 0.85rem; color: var(--text-muted);
+    margin-bottom: 24px;
+  }
+  .login-box label {
+    display: block;
+    font-size: 0.72rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--text-muted); margin-bottom: 6px;
+  }
+  .login-box input {
+    width: 100%; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-family: 'Manrope', sans-serif; font-size: 0.9rem;
+    color: var(--text); background: var(--surface-2);
+    margin-bottom: 16px; outline: none;
+  }
+  .login-box input:focus { border-color: var(--accent); }
+  .login-box .btn { width: 100%; justify-content: center; margin-top: 4px; }
+  .login-error {
+    color: var(--danger); font-size: 0.82rem;
+    margin-top: 12px; text-align: center; display: none;
+  }
+
+  /* APP */
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+    padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .brand h1 {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.5rem; font-weight: 500;
+    letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .brand span {
+    font-size: 0.75rem; color: var(--text-muted);
+    font-weight: 500; letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .user-info {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 0.82rem; color: var(--text-secondary);
+  }
+  .user-role {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; font-weight: 500;
+    padding: 3px 10px; border-radius: 12px;
+    background: var(--accent-light); color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .select-wrapper { position: relative; }
+  select {
+    appearance: none; background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 8px 32px 8px 12px;
+    font-family: 'Manrope', sans-serif; font-size: 0.9rem;
+    font-weight: 600; color: var(--text);
+    cursor: pointer; outline: none;
+  }
+  select:hover, select:focus { border-color: var(--accent); }
+  .select-wrapper::after {
+    content: "▼"; font-size: 0.6rem;
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--text-secondary); pointer-events: none;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border-radius: var(--radius-sm);
+    font-family: 'Manrope', sans-serif; font-size: 0.85rem;
+    font-weight: 700; letter-spacing: 0.2px;
+    cursor: pointer; border: none; outline: none;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 0.78rem; }
+
+  .sync-status {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.3px; text-transform: uppercase;
+    border: 1px solid var(--border-light);
+  }
+  .sync-status.online { background: var(--accent-light); color: var(--accent); }
+  .sync-status.offline { background: var(--danger-light); color: var(--danger); }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .sync-status.online .sync-dot { background: var(--accent); }
+  .sync-status.offline .sync-dot { background: var(--danger); }
+
+  .summary-bar {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    padding: 16px 24px; background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+  }
+  .summary-card {
+    background: var(--surface-2); border: 1px solid var(--border-light);
+    border-radius: var(--radius); padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .summary-label {
+    font-size: 0.72rem; text-transform: uppercase;
+    letter-spacing: 0.8px; font-weight: 700; color: var(--text-muted);
+  }
+  .summary-value {
+    font-family: 'Oswald', sans-serif; font-size: 1.5rem;
+    font-weight: 500; color: var(--accent); line-height: 1;
+  }
+  .summary-value.warning { color: var(--warning); }
+  .summary-value.danger { color: var(--danger); }
+  .progress-track {
+    width: 100%; height: 6px; background: var(--border-light);
+    border-radius: 3px; overflow: hidden; margin-top: 4px;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent); border-radius: 3px;
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .progress-fill.warning { background: var(--warning); }
+  .progress-fill.danger { background: var(--danger); }
+
+  .tabs {
+    display: flex; gap: 0; padding: 0 24px;
+    background: var(--surface); border-bottom: 1px solid var(--border-light);
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 14px 20px;
+    font-family: 'Oswald', sans-serif; font-size: 0.95rem;
+    font-weight: 500; letter-spacing: 0.4px;
+    text-transform: uppercase; color: var(--text-muted);
+    cursor: pointer; border-bottom: 3px solid transparent;
+    white-space: nowrap; transition: all 0.2s;
+    background: none; border-top: none; border-left: none; border-right: none;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--accent); border-bottom-color: var(--accent);
+    background: linear-gradient(to top, rgba(27,77,62,0.04), transparent 60%);
+  }
+  .tab-badge {
+    display: inline-block; margin-left: 8px; padding: 2px 8px;
+    border-radius: 12px; font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; font-weight: 500;
+    background: var(--border-light); color: var(--text-secondary);
+    vertical-align: middle;
+  }
+  .tab.active .tab-badge { background: var(--accent-light); color: var(--accent); }
+
+  .content { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .tab-panel { display: none; animation: fadeIn 0.3s ease; }
+  .tab-panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .table-wrap {
+    background: var(--surface); border: 1px solid var(--border-light);
+    border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+  }
+  .table-scroll { overflow-x: auto; max-width: 100%; }
+  table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    font-size: 0.82rem; min-width: 600px;
+  }
+  th, td {
+    padding: 10px 8px; text-align: center;
+    border-bottom: 1px solid var(--border-light); white-space: nowrap;
+  }
+  th {
+    font-family: 'Oswald', sans-serif; font-weight: 500;
+    letter-spacing: 0.3px; text-transform: uppercase;
+    font-size: 0.78rem; color: var(--text-secondary);
+    background: var(--surface-2); position: sticky; top: 0; z-index: 10;
+  }
+  td:first-child, th:first-child {
+    text-align: left; padding-left: 16px;
+    position: sticky; left: 0; background: var(--surface);
+    z-index: 11; min-width: 220px; max-width: 320px;
+    white-space: normal; font-weight: 600;
+    border-right: 1px solid var(--border-light);
+  }
+  th:first-child { z-index: 12; background: var(--surface-2); }
+  tr:hover td { background: rgba(27,77,62,0.02); }
+  tr:hover td:first-child { background: #F7F6F2; }
+
+  .task-name { display: block; font-weight: 600; font-size: 0.85rem; color: var(--text); line-height: 1.3; }
+  .task-desc { display: block; font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; line-height: 1.3; font-weight: 400; }
+
+  .custom-check {
+    appearance: none; width: 22px; height: 22px;
+    border: 2px solid var(--border); border-radius: var(--radius-sm);
+    cursor: pointer; position: relative; transition: all 0.2s;
+    vertical-align: middle; background: var(--surface);
+  }
+  .custom-check:hover { border-color: var(--accent); }
+  .custom-check:checked { background: var(--accent); border-color: var(--accent); }
+  .custom-check:checked::after {
+    content: ""; position: absolute;
+    left: 6px; top: 2px; width: 5px; height: 10px;
+    border: solid #fff; border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .custom-check:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .monthly-list { display: flex; flex-direction: column; gap: 10px; }
+  .m-card {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 20px; background: var(--surface);
+    border: 1px solid var(--border-light); border-radius: var(--radius);
+    box-shadow: var(--shadow-sm); transition: all 0.2s;
+  }
+  .m-card:hover { border-color: var(--border); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .m-info { flex: 1; min-width: 0; }
+  .m-title { font-weight: 700; font-size: 0.95rem; color: var(--text); }
+  .m-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; }
+  .m-meta span {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    background: var(--surface-2); border: 1px solid var(--border-light);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.7rem;
+    margin-right: 6px; text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .m-status {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+    font-weight: 500; padding: 4px 10px; border-radius: 20px; white-space: nowrap;
+  }
+  .m-status.done { background: var(--accent-light); color: var(--accent); }
+  .m-status.pending { background: var(--danger-light); color: var(--danger); }
+  .m-check { transform: scale(1.3); }
+
+  /* Admin panel */
+  .admin-panel {
+    background: var(--surface); border: 1px solid var(--border-light);
+    border-radius: var(--radius); padding: 20px 24px;
+    margin-bottom: 20px; box-shadow: var(--shadow-sm);
+  }
+  .admin-panel h3 {
+    font-family: 'Oswald', sans-serif; font-size: 1rem;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--accent); margin-bottom: 12px;
+  }
+  .admin-form {
+    display: grid; grid-template-columns: 1fr 1fr auto;
+    gap: 10px; align-items: end;
+  }
+  .admin-form input, .admin-form select {
+    padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-family: 'Manrope', sans-serif;
+    font-size: 0.85rem; outline: none;
+  }
+  .admin-form input:focus, .admin-form select:focus { border-color: var(--accent); }
+  .user-list {
+    margin-top: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .user-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; background: var(--surface-2);
+    border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+  }
+  .user-item button {
+    background: var(--danger-light); color: var(--danger);
+    border: none; border-radius: var(--radius-sm);
+    padding: 4px 10px; font-size: 0.75rem; font-weight: 700;
+    cursor: pointer;
+  }
+
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(20,20,19,0.45); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: var(--radius);
+    width: 100%; max-width: 720px; max-height: 90vh;
+    overflow-y: auto; box-shadow: 0 24px 64px rgba(20,20,19,0.2);
+    animation: modalIn 0.3s ease;
+  }
+  @keyframes modalIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+  .modal-header {
+    padding: 20px 24px; border-bottom: 1px solid var(--border-light);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-header h2 {
+    font-family: 'Oswald', sans-serif; font-size: 1.3rem;
+    font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer {
+    padding: 16px 24px; border-top: 1px solid var(--border-light);
+    display: flex; justify-content: flex-end; gap: 10px;
+  }
+  .report-section { margin-bottom: 20px; }
+  .report-section h3 {
+    font-family: 'Oswald', sans-serif; font-size: 1rem;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--text-secondary); margin-bottom: 10px;
+    padding-bottom: 6px; border-bottom: 2px solid var(--border-light);
+  }
+  .report-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 0.85rem; }
+  .report-row { display: contents; }
+  .report-row span:first-child { font-weight: 500; }
+  .report-row .ok { color: var(--accent); font-weight: 700; }
+  .report-row .no { color: var(--danger); font-weight: 700; }
+  .report-summary {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-bottom: 20px;
+  }
+  .report-summary-card {
+    background: var(--surface-2); border: 1px solid var(--border-light);
+    border-radius: 8px; padding: 14px; text-align: center;
+  }
+  .report-summary-card .label {
+    font-size: 0.7rem; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--text-muted); font-weight: 700;
+  }
+  .report-summary-card .value {
+    font-family: 'Oswald', sans-serif; font-size: 1.6rem;
+    color: var(--accent); margin-top: 4px;
+  }
+
+  @media print {
+    body { background: #fff; }
+    .app-header, .tabs, .summary-bar, .controls, .modal-footer, .btn,
+    .sync-status, .login-overlay, .admin-panel, .user-info { display: none !important; }
+    .tab-panel { display: block !important; }
+    .content { padding: 0; max-width: 100%; }
+    .table-wrap, .m-card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+    .modal-overlay { position: static; display: block !important; background: none; padding: 0; }
+    .modal { box-shadow: none; max-width: 100%; max-height: none; }
+  }
+  @media (max-width: 768px) {
+    .summary-bar { grid-template-columns: 1fr; }
+    .app-header { flex-direction: column; align-items: flex-start; }
+    .controls { width: 100%; }
+    .content { padding: 16px; }
+    td:first-child, th:first-child { min-width: 160px; max-width: 220px; }
+    .admin-form { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>SOYLAND</h2>
+    <div class="subtitle">Iniciar sesión</div>
+    <label>Usuario</label>
+    <input type="text" id="loginUser" placeholder="Ej: admin">
+    <label>Contraseña</label>
+    <input type="password" id="loginPass" placeholder="Contraseña">
+    <button class="btn btn-primary" onclick="doLogin()">Ingresar</button>
+    <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appContainer" style="display:none;">
+<header class="app-header">
+  <div class="brand">
+    <h1>SOYLAND</h1>
+    <span>Plan de Limpieza y Desinfección</span>
+  </div>
+  <div class="controls">
+    <div class="user-info">
+      <span id="currentUserName">-</span>
+      <span class="user-role" id="currentUserRole">-</span>
+    </div>
+    <div id="syncIndicator" class="sync-status offline" style="display:none;">
+      <span class="sync-dot"></span>
+      <span id="syncText">Conectando...</span>
+    </div>
+    <div class="select-wrapper">
+      <select id="monthSelect"></select>
+    </div>
+    <div class="select-wrapper">
+      <select id="yearSelect"></select>
+    </div>
+    <button class="btn btn-primary" onclick="openReport()">📋 Reporte</button>
+    <button class="btn btn-ghost" onclick="resetMonth()">↺ Limpiar</button>
+    <button class="btn btn-ghost btn-sm" onclick="doLogout()">Salir</button>
+  </div>
+</header>
+
+<section class="summary-bar">
+  <div class="summary-card">
+    <div class="summary-label">Tareas Diarias</div>
+    <div class="summary-value" id="sumDaily">0%</div>
+    <div class="progress-track"><div class="progress-fill" id="barDaily" style="width:0%"></div></div>
+  </div>
+  <div class="summary-card">
+    <div class="summary-label">Tareas Semanales</div>
+    <div class="summary-value" id="sumWeekly">0%</div>
+    <div class="progress-track"><div class="progress-fill" id="barWeekly" style="width:0%"></div></div>
+  </div>
+  <div class="summary-card">
+    <div class="summary-label">Tareas Mensuales / Periódicas</div>
+    <div class="summary-value" id="sumMonthly">0%</div>
+    <div class="progress-track"><div class="progress-fill" id="barMonthly" style="width:0%"></div></div>
+  </div>
+</section>
+
+<nav class="tabs">
+  <button class="tab active" onclick="switchTab('daily')" id="tab-daily">Diarias <span class="tab-badge" id="badge-daily">0/0</span></button>
+  <button class="tab" onclick="switchTab('weekly')" id="tab-weekly">Semanales <span class="tab-badge" id="badge-weekly">0/0</span></button>
+  <button class="tab" onclick="switchTab('monthly')" id="tab-monthly">Mensuales <span class="tab-badge" id="badge-monthly">0/0</span></button>
+</nav>
+
+<main class="content">
+  <!-- ADMIN PANEL -->
+  <div id="adminPanel" class="admin-panel" style="display:none;">
+    <h3>👤 Gestión de Usuarios (Admin)</h3>
+    <div class="admin-form">
+      <input type="text" id="newUserName" placeholder="Nombre de usuario">
+      <input type="password" id="newUserPass" placeholder="Contraseña">
+      <select id="newUserRole">
+        <option value="op">Op Limpieza</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button class="btn btn-primary" onclick="createUser()">Crear Usuario</button>
+    </div>
+    <div class="user-list" id="userList"></div>
+  </div>
+
+  <div class="tab-panel active" id="panel-daily">
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table id="tableDaily">
+          <thead><tr id="headDaily"><th>Tarea / Día</th></tr></thead>
+          <tbody id="bodyDaily"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="tab-panel" id="panel-weekly">
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table id="tableWeekly">
+          <thead><tr id="headWeekly"><th>Tarea / Semana</th></tr></thead>
+          <tbody id="bodyWeekly"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="tab-panel" id="panel-monthly">
+    <div class="monthly-list" id="listMonthly"></div>
+  </div>
+</main>
+</div>
+
+<!-- REPORT MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeReport(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="reportTitle">Reporte de Cierre</h2>
+      <button class="btn btn-ghost" onclick="closeReport()">✕</button>
+    </div>
+    <div class="modal-body" id="reportBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+      <button class="btn btn-ghost" onclick="closeReport()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   SOYLAND — Control de Limpieza v2.1
+   Fix: usuarios hardcodeados, sin dependencia de localStorage viejo
+   ================================================================ */
+
+const APP_CONFIG = {
+  storageKey: 'soyland_cleaning_v2'
+};
+
+const MONTH_NAMES = [
+  'Enero','Febrero','Marzo','Abril','Mayo','Junio',
+  'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'
+];
+
+/* ---------- CREDENCIALES FIREBASE ---------- */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC03VL32ZDvk9T_fbjKrpb43q72p1gpyCI",
+  databaseURL: "https://control-limpieza-677a0-default-rtdb.firebaseio.com",
+  authDomain: "control-limpieza-677a0.firebaseapp.com",
+  projectId: "control-limpieza-677a0"
+};
+
+let firebaseApp = null;
+let firebaseDb = null;
+let firebaseConnected = false;
+let liveListener = null;
+
+/* ---------- USUARIOS HARDCODEADOS (SIEMPRE FUNCIONAN) ---------- */
+const DEFAULT_USERS = {
+  'admin': { password: 'Soyland2026!', role: 'admin', name: 'Administrador' },
+  'op1':   { password: 'Limpieza2026!', role: 'op', name: 'Op Limpieza 1' }
+};
+
+/* ---------- TAREAS NUEVAS ---------- */
+const TASKS = {
+  daily: [
+    { id: 'd1', name: 'Piso', desc: 'Último paso del día. Barrer, lavar con detergente y desinfectar con hipoclorito.' },
+    { id: 'd2', name: 'Mesadas', desc: 'Corte, feteado, producción, rotulación. Retirar residuos, enjuagar, NaOH, OXALAC PLUS 1%.' },
+    { id: 'd3', name: 'Cesto de basura', desc: 'Vaciar, lavar con agua y detergente, desinfectar con OXALAC PLUS 1%.' },
+    { id: 'd4', name: 'Equipo de producción', desc: 'Ollas, tachos, mesa de prensas, embutidora, mezcladora, formadora.' },
+    { id: 'd5', name: 'Molino', desc: 'Recircular agua caliente 10 min, NaOH 15 min, enjuagar y desinfectar.' },
+    { id: 'd6', name: 'Pileta de enfriamiento', desc: 'Limpiar con NaOH y desinfectar con OXALAC PLUS 1%.' },
+    { id: 'd7', name: 'Balanza', desc: 'Limpiar contenido, lavar con detergente, rociar OXALAC PLUS, dejar 5 min y enjuagar.' },
+    { id: 'd8', name: 'Bacha de limpieza', desc: 'Mantener limpia y seca. Rociar con CUAT al 3%, dejar 5 min y enjuagar.' },
+    { id: 'd9', name: 'Lienzos', desc: 'Lavar y desinfectar después de su uso. No dejar húmedos.' },
+    { id: 'd10', name: 'Tachos de okara', desc: 'Vaciar, enjuagar y dejar secos invertidos.' },
+    { id: 'd11', name: 'Feteadora', desc: 'Limpiar cada vez que se utiliza.' },
+    { id: 'd12', name: 'Cesto de basura de baños', desc: 'Vaciar, lavar con agua y detergente, desinfectar.' },
+    { id: 'd13', name: 'Cesto de basura de MP', desc: 'Vaciar, enjuagar con solución de hipoclorito y colocar bolsa nueva.' },
+    { id: 'd14', name: 'Balanza MP', desc: 'Limpiar, rociar con hipoclorito, dejar 5 min, enjuagar.' },
+    { id: 'd15', name: 'Barrido piso de MP', desc: 'Barrer, pasar trapo con hipoclorito, dejar reposar 5 min, enjuagar.' },
+    { id: 'd16', name: 'Mesa de prensado', desc: 'Limpiar contenido, lavar con detergente, desinfectar.' }
+  ],
+  weekly: [
+    { id: 'w1', name: 'Rotor', desc: 'Limpieza completa del rotor según procedimiento.' },
+    { id: 'w2', name: 'Envasadora', desc: 'Lavar con detergente lavavajillas 0.5%, enjuagar con agua caliente y desinfectar.' },
+    { id: 'w3', name: 'Estantería', desc: 'Retirar producto, limpiar con paño con hipoclorito, dejar secar.' },
+    { id: 'w4', name: 'Recirculado con ácido', desc: 'Ácido desincrustante (2,5 L en 140 L de agua), 20 min, pasar por molino y ollas, enjuagar.' },
+    { id: 'w5', name: 'Baño', desc: 'Rociar con hipoclorito, dejar 5 min, enjuagar. Inodoros y lavabos.' },
+    { id: 'w6', name: 'Oficinas-comedor', desc: 'Limpiar mesas, sillas, escritorios, ordenar papeles.' },
+    { id: 'w7', name: 'Depósito y zona de despacho', desc: 'Ordenar, barrer, limpiar estanterías y superficies.' },
+    { id: 'w8', name: 'Vestuario', desc: 'Limpiar lockers, ordenar productos de limpieza, limpiar interior.' },
+    { id: 'w9', name: 'Frente', desc: 'Barrer vereda, mantener limpia la entrada y fachada.' }
+  ],
+  monthly: [
+    { id: 'm1', name: 'Cortina PVC', freq: 'Mensual', desc: 'Atomizar detergente (30cc/L), fregar con esponja, enjuagar. Desinfectar con hipoclorito.' },
+    { id: 'm2', name: 'Techo', freq: 'Mensual', desc: 'Retirar telas de araña, rociar con hipoclorito 55ml/5L, pasar trapo, retirar.' },
+    { id: 'm3', name: 'Paredes (especialmente al lado del molino)', freq: 'Mensual', desc: 'Rociar hipoclorito, limpiar de arriba abajo en circular, dejar 5 min, fregar, enjuagar.' },
+    { id: 'm4', name: 'Ventanas y mallas metálicas', freq: 'Mensual', desc: 'Limpiar ventanas, puertas, mallas y picaportes con rociador y enjuagar.' },
+    { id: 'm5', name: 'Fondo', freq: 'Mensual', desc: 'Eliminar desperdicios, basura, maleza. Controlar crecimiento de pasto.' },
+    { id: 'm6', name: 'Cambio de sales', freq: 'Mensual', desc: 'Revisión y cambio de sales del sistema de tratamiento de agua.' }
+  ]
+};
+
+/* ---------- AUTH ---------- */
+let currentUser = null;
+let userDatabase = null; // Se carga al iniciar
+
+function initUserDatabase() {
+  // Intentar cargar de localStorage primero
+  const raw = localStorage.getItem('soyland_users_v2');
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      // Verificar que tenga al menos admin
+      if (parsed && parsed['admin']) {
+        userDatabase = parsed;
+        return;
+      }
+    } catch(e) {}
+  }
+  // Si no hay nada válido, usar defaults
+  userDatabase = JSON.parse(JSON.stringify(DEFAULT_USERS));
+  saveUserDatabase();
+}
+
+function saveUserDatabase() {
+  localStorage.setItem('soyland_users_v2', JSON.stringify(userDatabase));
+}
+
+function doLogin() {
+  const user = document.getElementById('loginUser').value.trim().toLowerCase();
+  const pass = document.getElementById('loginPass').value;
+
+  // Asegurar que la base de usuarios esté inicializada
+  if (!userDatabase) initUserDatabase();
+
+  const userData = userDatabase[user];
+
+  if (userData && userData.password === pass) {
+    currentUser = { username: user, ...userData };
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('appContainer').style.display = 'block';
+    document.getElementById('currentUserName').textContent = currentUser.name;
+    document.getElementById('currentUserRole').textContent = currentUser.role === 'admin' ? 'Admin' : 'Op Limpieza';
+
+    if (currentUser.role === 'admin') {
+      document.getElementById('adminPanel').style.display = 'block';
+      renderUserList();
+    }
+
+    initApp();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+    // Debug: mostrar en consola qué pasó
+    console.log('Login fallido. Usuario:', user, 'Existe:', !!userData);
+    if (userData) console.log('Pass esperada:', userData.password, 'Pass ingresada:', pass);
+  }
+}
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('appContainer').style.display = 'none';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginError').style.display = 'none';
+}
+
+function createUser() {
+  const name = document.getElementById('newUserName').value.trim().toLowerCase();
+  const pass = document.getElementById('newUserPass').value;
+  const role = document.getElementById('newUserRole').value;
+
+  if (!name || !pass) { alert('Completá todos los campos'); return; }
+
+  if (userDatabase[name]) { alert('Ese usuario ya existe'); return; }
+
+  userDatabase[name] = { password: pass, role: role, name: name };
+  saveUserDatabase();
+  renderUserList();
+
+  document.getElementById('newUserName').value = '';
+  document.getElementById('newUserPass').value = '';
+  alert('Usuario creado: ' + name);
+}
+
+function deleteUser(username) {
+  if (username === 'admin') { alert('No se puede eliminar el admin principal'); return; }
+  delete userDatabase[username];
+  saveUserDatabase();
+  renderUserList();
+}
+
+function renderUserList() {
+  const container = document.getElementById('userList');
+  container.innerHTML = '';
+
+  Object.entries(userDatabase).forEach(([username, data]) => {
+    const div = document.createElement('div');
+    div.className = 'user-item';
+    div.innerHTML = `
+      <span><strong>${username}</strong> — ${data.role === 'admin' ? 'Admin' : 'Op Limpieza'}</span>
+      ${username !== 'admin' ? `<button onclick="deleteUser('${username}')">Eliminar</button>` : '<span style="color:var(--text-muted);font-size:0.75rem;">Principal</span>'}
+    `;
+    container.appendChild(div);
+  });
+}
+
+/* ---------- FIREBASE ---------- */
+function initFirebase() {
+  try {
+    firebaseApp = firebase.initializeApp(FIREBASE_CONFIG);
+    firebaseDb = firebase.database();
+    const connectedRef = firebase.database().ref('.info/connected');
+    connectedRef.on('value', (snap) => {
+      if (snap.val() === true) {
+        firebaseConnected = true;
+        updateSyncStatus('online');
+      } else {
+        firebaseConnected = false;
+        updateSyncStatus('offline');
+      }
+    });
+    return true;
+  } catch(e) {
+    console.error('Firebase init error:', e);
+    updateSyncStatus('offline');
+    return false;
+  }
+}
+
+function updateSyncStatus(status) {
+  const el = document.getElementById('syncIndicator');
+  const txt = document.getElementById('syncText');
+  el.style.display = 'inline-flex';
+  el.className = 'sync-status ' + status;
+  txt.textContent = status === 'online' ? 'Sync Online' : 'Sin conexión';
+}
+
+/* ---------- DATA LAYER ---------- */
+function createEmptyState(year) {
+  const state = { year, daily: {}, weekly: {}, monthly: {} };
+  TASKS.daily.forEach(t => {
+    state.daily[t.id] = {};
+    for (let m = 0; m < 12; m++) {
+      const days = new Date(year, m + 1, 0).getDate();
+      state.daily[t.id][m] = new Array(days).fill(false);
+    }
+  });
+  TASKS.weekly.forEach(t => {
+    state.weekly[t.id] = {};
+    for (let m = 0; m < 12; m++) {
+      const weeks = getWeeksInMonth(year, m);
+      state.weekly[t.id][m] = new Array(weeks).fill(false);
+    }
+  });
+  TASKS.monthly.forEach(t => {
+    state.monthly[t.id] = new Array(12).fill(false);
+  });
+  return state;
+}
+
+async function dbLoadState(year) {
+  if (firebaseDb) {
+    try {
+      const snap = await firebaseDb.ref(`soyland_cleaning/${year}`).once('value');
+      const data = snap.val();
+      if (data && data.daily && data.weekly && data.monthly) {
+        const hasNewTasks = TASKS.daily.every(t => data.daily[t.id] !== undefined);
+        if (hasNewTasks) return data;
+      }
+    } catch(e) { console.warn('Firebase load failed', e); }
+  }
+  const raw = localStorage.getItem(APP_CONFIG.storageKey + '_' + year);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed.year === year && parsed.daily && parsed.weekly && parsed.monthly) {
+        const hasNewTasks = TASKS.daily.every(t => parsed.daily[t.id] !== undefined);
+        if (hasNewTasks) return parsed;
+      }
+    } catch(e) {}
+  }
+  return createEmptyState(year);
+}
+
+async function dbSaveState(state) {
+  if (firebaseDb) {
+    try { await firebaseDb.ref(`soyland_cleaning/${state.year}`).set(state); }
+    catch(e) { console.error('Firebase save error:', e); }
+  }
+  localStorage.setItem(APP_CONFIG.storageKey + '_' + state.year, JSON.stringify(state));
+}
+
+async function dbResetMonth(year, month) {
+  const state = await dbLoadState(year);
+  TASKS.daily.forEach(t => {
+    const days = new Date(year, month + 1, 0).getDate();
+    state.daily[t.id][month] = new Array(days).fill(false);
+  });
+  TASKS.weekly.forEach(t => {
+    const weeks = getWeeksInMonth(year, month);
+    state.weekly[t.id][month] = new Array(weeks).fill(false);
+  });
+  TASKS.monthly.forEach(t => {
+    state.monthly[t.id][month] = false;
+  });
+  await dbSaveState(state);
+  return state;
+}
+
+function attachLiveListener(year) {
+  if (!firebaseDb) return;
+  if (liveListener) liveListener.off();
+  liveListener = firebaseDb.ref(`soyland_cleaning/${year}`);
+  liveListener.on('value', (snap) => {
+    const data = snap.val();
+    if (data && data.daily && data.weekly && data.monthly) {
+      const hasNewTasks = TASKS.daily.every(t => data.daily[t.id] !== undefined);
+      if (hasNewTasks) { appState = data; renderAll(); }
+    }
+  });
+}
+
+/* ---------- BUSINESS LOGIC ---------- */
+function getWeeksInMonth(year, month) {
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const daysInMonth = lastDay.getDate();
+  const firstWeekday = firstDay.getDay();
+  const adjustedFirstDay = firstWeekday === 0 ? 6 : firstWeekday - 1;
+  return Math.ceil((adjustedFirstDay + daysInMonth) / 7);
+}
+
+function getDaysInMonth(year, month) {
+  return new Date(year, month + 1, 0).getDate();
+}
+
+function calculateDailyStats(state, month) {
+  const days = getDaysInMonth(state.year, month);
+  let total = 0, done = 0;
+  TASKS.daily.forEach(t => {
+    const arr = state.daily[t.id]?.[month] || [];
+    total += days;
+    for (let i = 0; i < days; i++) if (arr[i]) done++;
+  });
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+function calculateWeeklyStats(state, month) {
+  const weeks = getWeeksInMonth(state.year, month);
+  let total = 0, done = 0;
+  TASKS.weekly.forEach(t => {
+    const arr = state.weekly[t.id]?.[month] || [];
+    total += weeks;
+    for (let i = 0; i < weeks; i++) if (arr[i]) done++;
+  });
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+function calculateMonthlyStats(state, month) {
+  const total = TASKS.monthly.length;
+  let done = 0;
+  TASKS.monthly.forEach(t => {
+    if (state.monthly[t.id]?.[month]) done++;
+  });
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/* ---------- APP STATE ---------- */
+let appState = null;
+let currentMonth = new Date().getMonth();
+let currentYear = new Date().getFullYear();
+let currentTab = 'daily';
+
+/* ---------- UI ---------- */
+async function initApp() {
+  initFirebase();
+  appState = await dbLoadState(currentYear);
+  populateSelectors();
+  renderAll();
+  attachLiveListener(currentYear);
+}
+
+function populateSelectors() {
+  const mSel = document.getElementById('monthSelect');
+  const ySel = document.getElementById('yearSelect');
+  mSel.innerHTML = '';
+  ySel.innerHTML = '';
+  MONTH_NAMES.forEach((n, i) => {
+    const opt = document.createElement('option');
+    opt.value = i; opt.textContent = n;
+    if (i === currentMonth) opt.selected = true;
+    mSel.appendChild(opt);
+  });
+  for (let y = currentYear - 1; y <= currentYear + 2; y++) {
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    if (y === currentYear) opt.selected = true;
+    ySel.appendChild(opt);
+  }
+  mSel.onchange = e => { currentMonth = parseInt(e.target.value); renderAll(); };
+  ySel.onchange = async e => {
+    const newYear = parseInt(e.target.value);
+    if (newYear !== currentYear) {
+      currentYear = newYear;
+      appState = await dbLoadState(currentYear);
+      attachLiveListener(currentYear);
+      renderAll();
+    }
+  };
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  renderAll();
+}
+
+function renderDaily() {
+  const days = getDaysInMonth(currentYear, currentMonth);
+  const thead = document.getElementById('headDaily');
+  const tbody = document.getElementById('bodyDaily');
+  thead.innerHTML = '<th>Tarea / Día</th>';
+  for (let d = 1; d <= days; d++) {
+    const th = document.createElement('th');
+    th.textContent = d;
+    const today = new Date();
+    if (d === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear()) {
+      th.style.cssText = 'color:var(--accent);font-weight:700;background:var(--accent-light);';
+    }
+    thead.appendChild(th);
+  }
+  tbody.innerHTML = '';
+  TASKS.daily.forEach(task => {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.innerHTML = `<span class="task-name">${task.name}</span><span class="task-desc">${task.desc}</span>`;
+    tr.appendChild(tdName);
+    let arr = appState.daily[task.id][currentMonth];
+    if (!arr || arr.length !== days) {
+      arr = new Array(days).fill(false);
+      appState.daily[task.id][currentMonth] = arr;
+    }
+    for (let d = 0; d < days; d++) {
+      const td = document.createElement('td');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'custom-check';
+      cb.checked = arr[d];
+      cb.onchange = async () => {
+        appState.daily[task.id][currentMonth][d] = cb.checked;
+        await dbSaveState(appState);
+        updateSummary();
+      };
+      td.appendChild(cb);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  });
+  const stats = calculateDailyStats(appState, currentMonth);
+  updateBadge('daily', stats.done, stats.total);
+  setSummary('Daily', stats.pct);
+}
+
+function renderWeekly() {
+  const weeks = getWeeksInMonth(currentYear, currentMonth);
+  const thead = document.getElementById('headWeekly');
+  const tbody = document.getElementById('bodyWeekly');
+  thead.innerHTML = '<th>Tarea / Semana</th>';
+  for (let w = 1; w <= weeks; w++) {
+    const th = document.createElement('th');
+    th.textContent = 'S' + w;
+    thead.appendChild(th);
+  }
+  tbody.innerHTML = '';
+  TASKS.weekly.forEach(task => {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.innerHTML = `<span class="task-name">${task.name}</span><span class="task-desc">${task.desc}</span>`;
+    tr.appendChild(tdName);
+    let arr = appState.weekly[task.id][currentMonth];
+    if (!arr || arr.length !== weeks) {
+      arr = new Array(weeks).fill(false);
+      appState.weekly[task.id][currentMonth] = arr;
+    }
+    for (let w = 0; w < weeks; w++) {
+      const td = document.createElement('td');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'custom-check';
+      cb.checked = arr[w];
+      cb.onchange = async () => {
+        appState.weekly[task.id][currentMonth][w] = cb.checked;
+        await dbSaveState(appState);
+        updateSummary();
+      };
+      td.appendChild(cb);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  });
+  const stats = calculateWeeklyStats(appState, currentMonth);
+  updateBadge('weekly', stats.done, stats.total);
+  setSummary('Weekly', stats.pct);
+}
+
+function renderMonthly() {
+  const container = document.getElementById('listMonthly');
+  container.innerHTML = '';
+  TASKS.monthly.forEach(task => {
+    const isDone = !!appState.monthly[task.id][currentMonth];
+    const card = document.createElement('div');
+    card.className = 'm-card';
+    card.innerHTML = `
+      <div class="m-info">
+        <div class="m-title">${task.name}</div>
+        <div class="m-meta"><span>${task.freq}</span> ${task.desc}</div>
+      </div>
+      <div class="m-status ${isDone ? 'done' : 'pending'}">${isDone ? '✓ CUMPLIDA' : '○ PENDIENTE'}</div>
+      <input type="checkbox" class="custom-check m-check" ${isDone ? 'checked' : ''} 
+        onchange="toggleMonthly('${task.id}', this.checked)">
+    `;
+    container.appendChild(card);
+  });
+  const stats = calculateMonthlyStats(appState, currentMonth);
+  updateBadge('monthly', stats.done, stats.total);
+  setSummary('Monthly', stats.pct);
+}
+
+async function toggleMonthly(id, checked) {
+  appState.monthly[id][currentMonth] = checked;
+  await dbSaveState(appState);
+  renderMonthly();
+  updateSummary();
+}
+
+function updateBadge(type, done, total) {
+  document.getElementById('badge-' + type).textContent = done + '/' + total;
+}
+
+function setSummary(type, pct) {
+  const valEl = document.getElementById('sum' + type);
+  const barEl = document.getElementById('bar' + type);
+  valEl.textContent = pct + '%';
+  barEl.style.width = pct + '%';
+  const cls = pct < 50 ? 'danger' : pct < 85 ? 'warning' : '';
+  valEl.className = 'summary-value ' + cls;
+  barEl.className = 'progress-fill ' + cls;
+}
+
+function updateSummary() {
+  renderDaily();
+  renderWeekly();
+  renderMonthly();
+}
+
+function renderAll() {
+  renderDaily();
+  renderWeekly();
+  renderMonthly();
+}
+
+async function resetMonth() {
+  if (!confirm('¿Estás seguro de limpiar TODAS las tareas de ' + MONTH_NAMES[currentMonth] + ' ' + currentYear + '?')) return;
+  appState = await dbResetMonth(currentYear, currentMonth);
+  renderAll();
+}
+
+/* ---------- REPORTE SIMPLIFICADO ---------- */
+function openReport() {
+  const title = document.getElementById('reportTitle');
+  const body = document.getElementById('reportBody');
+  title.textContent = `Reporte de Cierre — ${MONTH_NAMES[currentMonth]} ${currentYear}`;
+
+  const w = calculateWeeklyStats(appState, currentMonth);
+  const m = calculateMonthlyStats(appState, currentMonth);
+
+  let html = `
+    <div class="report-summary">
+      <div class="report-summary-card">
+        <div class="label">Semanales</div>
+        <div class="value">${w.pct}%</div>
+      </div>
+      <div class="report-summary-card">
+        <div class="label">Mensuales</div>
+        <div class="value" style="color:${m.pct<100?'var(--danger)':'var(--accent)'}">${m.pct}%</div>
+      </div>
+    </div>
+
+    <div class="report-section"><h3>📋 Tareas Semanales</h3><div class="report-grid">
+  `;
+
+  TASKS.weekly.forEach(t => {
+    const arr = appState.weekly[t.id][currentMonth] || [];
+    const doneCount = arr.filter(v => v).length;
+    const totalCount = arr.length;
+    const ok = doneCount === totalCount && totalCount > 0;
+    html += `<div class="report-row"><span>${t.name}</span><span class="${ok?'ok':'no'}">${doneCount}/${totalCount} ${ok?'✓':'○'}</span></div>`;
+  });
+
+  html += `</div></div>
+    <div class="report-section"><h3>📋 Tareas Mensuales / Periódicas — Control Crítico</h3><div class="report-grid">
+  `;
+
+  TASKS.monthly.forEach(t => {
+    const ok = appState.monthly[t.id][currentMonth];
+    html += `<div class="report-row"><span>${t.name}</span><span class="${ok?'ok':'no'}">${ok?'✓ CUMPLIDA':'✗ PENDIENTE'}</span></div>`;
+  });
+
+  html += `</div></div>
+    <div class="report-section">
+      <h3>📊 Resumen Ejecutivo</h3>
+      <p style="font-size:0.85rem;color:var(--text-secondary);line-height:1.6;">
+        Durante <strong>${MONTH_NAMES[currentMonth]} ${currentYear}</strong> se registró un cumplimiento del 
+        <strong style="color:var(--accent)">${w.pct}%</strong> en tareas semanales y 
+        <strong style="color:${m.pct<100?'var(--danger)':'var(--accent)'}">${m.pct}%</strong> en mensuales.
+        ${m.pct < 100 ? '<br><br><span style="color:var(--danger)">⚠️ ATENCIÓN: Existen tareas mensuales pendientes.</span>' : '<br><br><span style="color:var(--accent)">✅ Todas las mensuales cumplidas.</span>'}
+      </p>
+    </div>`;
+
+  body.innerHTML = html;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeReport(e) {
+  if (!e || e.target.id === 'modalOverlay') {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+/* ---------- INICIALIZACIÓN ---------- */
+// Inicializar base de usuarios al cargar la página
+initUserDatabase();
+</script>
+</body>
+</html>
